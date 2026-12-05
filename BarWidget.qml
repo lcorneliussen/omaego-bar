@@ -36,6 +36,10 @@ Panel {
   property var model: ({ egos: [], rules: [] })
   readonly property var egos: model.egos || []
   readonly property var rules: model.rules || []
+  // {version, latest, synced, update, why, hint} from `omaego panel`; update
+  // is "" while this omaego is the newest it knows of.
+  readonly property var version: model.version || ({})
+  readonly property bool readOnly: !!version.update && version.update === version.synced
   readonly property var hereEgos: egos.filter(function (e) { return e.here })
   readonly property bool mixed: hereEgos.length > 1
   readonly property string label: hereEgos.map(function (e) { return e.name }).join(" · ")
@@ -1484,6 +1488,19 @@ Panel {
                      ? root.dim : Color.accent
             }
           }
+        }
+        // Which omaego this is, and when a newer one is out - or wrote your
+        // synced egos, which this machine then only reads.
+        Caption {
+          x: Style.space(6)
+          visible: !!root.version.version
+          width: Math.min(columns.width, Style.space(420)) - x
+          wrapMode: Text.WordWrap
+          text: "omaego " + root.version.version
+                + (root.version.update ? "  ·  " + root.version.update + " available"
+                   + (root.readOnly ? ", synced egos are read-only here until you update" : "")
+                   : "")
+          color: root.version.update ? Color.accent : root.dim
         }
       }
 
