@@ -66,7 +66,23 @@ Panel {
   onOpenedChanged: {
     root.run([root.omaego, "highlight", opened ? "all" : "off"])
     if (opened) refresh()     // an app added a moment ago must be on its card
-    else { addEgo = null; cancelRemote() }
+    else { addEgo = null; cancelRemote(); ruleEgo = "" }
+  }
+
+  // Adding a rule asks inline, in place of the egocard's "+ Add rule" row:
+  // a walker or menu popup for one line of text covered the screen and took
+  // no paste. The slug of the card asking, or "".
+  property string ruleEgo: ""
+  function addRule(slug, pattern) {
+    var t = pattern.trim()
+    if (t === "") return
+    ruleEgo = ""
+    keyCatcher.forceActiveFocus()
+    edit([omaego, "rule", "new", slug, t])
+  }
+  function cancelRule() {
+    ruleEgo = ""
+    Qt.callLater(function () { keyCatcher.forceActiveFocus() })
   }
 
   // A shell restart or a crash while the panel was open would otherwise leave
@@ -425,6 +441,15 @@ Panel {
   property string remSelKey: ""
   property int remDots: 1
   readonly property bool cardsShown: addEgo === null && remEgo === null
+  // Why a machine has nothing to pick, from `remote pick`'s status. Anything
+  // not named here (unreachable, an older CLI) is "not answering".
+  readonly property var remWhy: ({
+    "offline": "offline",
+    "hostkey": "host key not trusted",
+    "hostkey-changed": "host key changed",
+    "denied": "ssh login refused",
+    "refused": "ssh refused the connection"
+  })
   readonly property var remRows: {
     var words = remQuery.trim().toLowerCase().split(/\s+/).filter(w => w !== "")
     // Here first, then machines that answered, then those that did not.
@@ -438,7 +463,7 @@ Panel {
         : m.status === "auth"
           ? [{ name: "Approve Tailscale SSH…", kind: "auth", note: "needs a login", url: m.url, spec: [] }]
         : [{ name: m.machine, kind: m.status, disabled: true, spec: [],
-             note: m.status === "offline" ? "offline" : "not answering over ssh" }]
+             note: remWhy[m.status] || "not answering over ssh" }]
       for (var j = 0; j < offers.length; j++) {
         var o = offers[j]
         var hay = [o.name, o.note, o.kind, m.machine, m.here ? "here" : ""].join(" ").toLowerCase()
@@ -1271,7 +1296,18 @@ Panel {
               AddRow {
                 key: "addrule:" + egoCard.ego.slug
                 label: "Add rule"
-                onActivated: root.act([root.omaego, "rule", "new", egoCard.ego.slug])
+                visible: root.ruleEgo !== egoCard.ego.slug
+                onActivated: root.ruleEgo = egoCard.ego.slug
+              }
+              TextField {
+                visible: root.ruleEgo === egoCard.ego.slug
+                width: parent.width
+                foreground: root.fg
+                font.family: root.fontFamily
+                placeholderText: "Paste a URL or a pattern"
+                onVisibleChanged: if (visible) { text = ""; forceActiveFocus() }
+                onAccepted: root.addRule(egoCard.ego.slug, text)
+                Keys.onEscapePressed: root.cancelRule()
               }
             }
           }
