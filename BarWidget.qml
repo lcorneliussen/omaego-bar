@@ -328,7 +328,8 @@ Panel {
   }
 
   // One column per ego, side by side: its browser, its web apps, the hosts
-  // that always open in it. The last column makes a new ego. Rules that name
+  // that always open in it. The last column makes a new ego. As many columns
+  // as fit the screen; the rest wrap onto further rows. Rules that name
   // no ego (Zoom rewrites and the like) sit underneath, across the panel.
   //
   // Hover is one root property rather than per-row containsMouse, the same
@@ -336,6 +337,9 @@ Panel {
   property string hoverKey: ""
   readonly property real colWidth: Style.space(220)
   readonly property real colGap: Style.space(10)
+  readonly property int perRow: card.availableCardWidth > 0
+    ? Math.max(1, Math.floor((card.availableCardWidth - card.padding * 2 + colGap) / (colWidth + colGap)))
+    : 99
   readonly property var looseRules: model.looseRules || []
   // Where ~/.config/omaego stands against its private repo; "norepo" hides it.
   readonly property var sync: model.sync || ({ state: "norepo" })
@@ -392,6 +396,17 @@ Panel {
   property int dragTo: -1
   property var dragIds: []            // ids of the list being reordered, in order
 
+  // Slot under a point among cards that wrap into rows: before the first card
+  // in a lower row, or before the first in its own row whose midpoint it is left of.
+  function gridSlotAt(rep, pt) {
+    for (let i = 0; i < rep.count; i++) {
+      const it = rep.itemAt(i)
+      if (!it) continue
+      if (pt.y < it.y - colGap / 2) return i
+      if (pt.y < it.y + it.height + colGap / 2 && pt.x < it.x + it.width / 2) return i
+    }
+    return rep.count
+  }
   // Slot under `pos` along a Repeater's items, by their midpoints.
   function slotAt(rep, pos, horizontal) {
     for (let i = 0; i < rep.count; i++) {
@@ -955,11 +970,13 @@ Panel {
       id: body
       spacing: Style.space(10)
 
-      // RowLayout so every column stretches to the tallest one.
-      RowLayout {
+      // A grid so every card stretches to the tallest one in its row.
+      GridLayout {
         id: columns
         visible: root.cardsShown
-        spacing: root.colGap
+        columns: root.perRow
+        columnSpacing: root.colGap
+        rowSpacing: root.colGap
 
         Repeater {
           id: egoRep
@@ -1004,7 +1021,7 @@ Panel {
               spacing: Style.space(2)
 
               // The ego itself: click opens its browser on this desktop.
-              // Drag the name sideways to move the card.
+              // Drag the name to move the card.
               Hit {
                 key: "ego:" + egoCard.ego.slug
                 width: parent.width
@@ -1012,7 +1029,7 @@ Panel {
                 draggable: true
                 onDragMoved: (mx, my) => {
                   const pt = mapToItem(columns, mx, my)
-                  root.dragUpdate("ego", "", egoCard.cardIndex, root.slotAt(egoRep, pt.x, true),
+                  root.dragUpdate("ego", "", egoCard.cardIndex, root.gridSlotAt(egoRep, pt),
                                   root.egos.map(e => e.slug))
                 }
                 onDropped: root.dragEnd(true)
