@@ -474,7 +474,7 @@ Panel {
         if (words.every(w => hay.indexOf(w) >= 0))
           hits.push({ name: o.name, note: o.note, kind: o.kind, machine: m.machine,
                       here: m.here, spec: o.spec, url: o.url || "", disabled: !!o.disabled,
-                      status: m.status || "ok",
+                      status: m.status || "ok", prefix: o.prefix || "",
                       key: m.machine + "\u0001" + o.kind + "\u0001" + o.name })
       }
     }
@@ -492,6 +492,13 @@ Panel {
     remQueryAtSel = remQuery
     remSel = Math.max(0, i)
     remSelKey = remRows.length ? remRows[remSel].key : ""
+  }
+  // What a row is, in one word, beside its note: "herdr-core  ·  window".
+  // Plain TUIs and gateways say nothing - their name already does.
+  function remKindWord(kind) {
+    return kind === "herdr" ? "herdr"
+         : kind === "hc" || kind === "herdr-app" ? "herdr-core"
+         : kind === "rex" ? "rex" : ""
   }
   function remMove(d) {
     var i = remSel + d
@@ -536,7 +543,9 @@ Panel {
     var t = remInput.text.trim()
     var anywhere = remAsk && remAsk.kind === "any" && !remAsk.machine
     if (!remAsk || t === "" || (anywhere && t.indexOf(":") < 1)) return
-    pinNow(remAsk.spec, t, remAsk.kind === "new" ? "herdr " + t
+    // What the card says while omaego writes it: the row's own wording where
+    // it has one, so a Rex session is not announced as a herdr one.
+    pinNow(remAsk.spec, t, remAsk.kind === "new" ? (remAsk.prefix || "herdr ") + t
                          : anywhere ? t.split(":").slice(1).join(":").trim() : t)
   }
   // What is being pinned shows on its card at once, until the panel re-reads.
@@ -1229,7 +1238,9 @@ Panel {
                       visible: !modelData.iconPath
                       // nf-md-web / console; nf-md-lan_disconnect while offline
                       text: !modelData.online ? "\udb80\udf19"
-                          : modelData.kind === "web" ? "\udb81\udd9f" : "\udb80\udd8d"
+                          : modelData.kind === "web" ? "\udb81\udd9f"
+                          : modelData.kind === "herdr-app" || modelData.kind === "rex"
+                            ? "\udb82\udcc6" : "\udb80\udd8d"
                       color: modelData.online ? root.fg : root.dim
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.iconLarge * 0.8
@@ -1561,7 +1572,8 @@ Panel {
               width: Style.font.iconLarge + Style.space(2)
               anchors.verticalCenter: parent.verticalCenter
               horizontalAlignment: Text.AlignHCenter
-              // nf-md-web for a gateway's web UI, nf-md-console otherwise,
+              // nf-md-web for a gateway's web UI, nf-md-application for what
+              // brings a window of its own, nf-md-console otherwise,
               // a plus for what is made new
               // nf-md-lan_disconnect for a machine out of reach, nf-md-key
               // for a login to approve
@@ -1569,6 +1581,8 @@ Panel {
                   : rr2.modelData.kind === "new" || rr2.modelData.kind === "any" ? "+"
                   : rr2.modelData.kind === "auth" ? "\udb80\udf06"
                   : rr2.modelData.disabled ? "\udb80\udf19"
+                  : rr2.modelData.kind === "herdr-app" || rr2.modelData.kind === "rex"
+                    ? "\udb82\udcc6"
                   : "\udb80\udd8d"
               color: rr2.modelData.note === "stopped" ? root.dim : root.fg
               font.family: root.fontFamily
@@ -1598,7 +1612,7 @@ Panel {
               color: rr2.modelData.disabled ? Color.urgent : root.dim
               text: rr2.modelData.kind === "any" && !rr2.modelData.machine ? "a command on any machine"
                     : rr2.modelData.disabled ? rr2.modelData.note
-                    : [rr2.modelData.kind === "herdr" ? "herdr" : "", rr2.modelData.note,
+                    : [root.remKindWord(rr2.modelData.kind), rr2.modelData.note,
                        rr2.modelData.here ? "here" : rr2.modelData.machine]
                       .filter(x => x).join("  ·  ")
             }
