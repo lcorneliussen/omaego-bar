@@ -380,6 +380,17 @@ Panel {
   // Where ~/.config/omaego stands against its private repo; "norepo" hides it.
   readonly property var sync: model.sync || ({ state: "norepo" })
   readonly property var available: model.available || []
+  // How the CLI names a web app's launcher. The ego's name is appended to what
+  // is typed, so the form can show the whole name while it is being typed - and
+  // nobody has to type the ego into it. Mirrors `app_display_name` in omaego.
+  readonly property string appNameTpl: model.appName || "{app} {ego}"
+  function appDisplayName(name, egoName) {
+    var n = String(name || "").trim()
+    if (n === "" || !egoName) return n
+    var e = String(egoName).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    if (new RegExp("\\b" + e + "\\b", "i").test(n)) return n
+    return appNameTpl.replace("{app}", n).replace("{ego}", egoName)
+  }
   // Anything to push or pull: what the bar's sync mark shows.
   readonly property bool syncDirty: ["local", "behind", "diverged", "unpublished"]
                                     .indexOf(sync.state) >= 0
@@ -1879,10 +1890,26 @@ Panel {
               width: parent.width
               foreground: root.fg
               font.family: root.fontFamily
-              placeholderText: "Shown as “<name> " + (root.addEgo ? root.addEgo.name : "") + "”"
+              placeholderText: "Short name"
               onTextEdited: touched = text.trim() !== ""
               onAccepted: root.createApp()
               Keys.onEscapePressed: root.formBack()
+            }
+            // What the launcher will be called. The ego is added for you, so
+            // typing it in would make "Acme Mail Acme" - say so instead of
+            // quietly doing it (the CLI leaves such a name as typed).
+            Caption {
+              readonly property string ego: root.addEgo ? root.addEgo.name : ""
+              readonly property string typed: nameField.text.trim()
+              readonly property string full: root.appDisplayName(typed, ego)
+              width: parent.width
+              wrapMode: Text.WordWrap
+              elide: Text.ElideNone
+              text: typed === "" ? "Shown as “<name> " + ego + "”"
+                  : "Shown as “" + full + "”"
+                    + (ego !== "" && full === typed
+                       ? "  ·  " + ego + " is added for you, you can leave "
+                         + "it out of the name" : "")
             }
             Flow {
               width: parent.width
