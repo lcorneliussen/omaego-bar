@@ -31,6 +31,14 @@ and delete.
 counts, no full URLs) to your default agent, which suggests routing rules and
 adds the ones you approve.
 
+A click anywhere outside the panel closes it - except while something in it is
+being edited. Adding a web app is exactly when you want to go and look
+something up, so the panel **steps aside** instead: it stays on screen, dimmed,
+and the pointer and keyboard belong to the window underneath, so you can find
+an icon in a browser and copy its address. Moving the pointer back over the
+panel picks the edit up in the field it was left in. Esc, and the bar icon,
+still close it.
+
 When your egos repo and this machine differ, a sync mark shows in the bar next
 to the names, `↑` for changes here and `↓` for changes to pull; clicking it
 syncs. The **Sync** row at the bottom keeps your egos, web apps and rules in a

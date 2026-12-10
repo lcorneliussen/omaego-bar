@@ -89,6 +89,42 @@ Panel {
     Qt.callLater(function () { keyCatcher.forceActiveFocus() })
   }
 
+  // --- staying open while you edit -------------------------------------------
+  // A click anywhere outside dismisses the panel. While something is being
+  // edited in it that would throw the edit away at the worst moment: adding a
+  // web app is exactly when you want to go and find an icon in a browser.
+  //
+  // So while an edit is open and the pointer is off the card, the panel steps
+  // aside rather than closing (KeyboardPanel's `yielding`): it stays on screen,
+  // the pointer and the keyboard belong to the window underneath, and nothing
+  // of the edit is lost. Moving the pointer back over the card takes the
+  // keyboard back, in the field it was left in. Esc, and the bar icon, still
+  // close it.
+  readonly property bool editing: addEgo !== null || remEgo !== null || ruleEgo !== ""
+  // The field the keyboard goes back to on return.
+  property Item lastField: null
+  property bool pointerOnCard: false
+  property bool steppedAside: false
+  readonly property bool stepAside: editing && steppedAside
+  // Set, not bound: an Omarchy whose KeyboardPanel has no `yielding` yet would
+  // refuse the binding and take the whole widget down with it. Omarchy 4.6 has
+  // it; on anything older the panel simply closes on an outside click, as it
+  // always did.
+  onStepAsideChanged: if ("yielding" in card) card.yielding = root.stepAside
+  onPointerOnCardChanged: armAside()
+  onEditingChanged: armAside()
+  function armAside() {
+    if (pointerOnCard || !editing) { asideTimer.stop(); steppedAside = false }
+    else asideTimer.restart()
+  }
+  // Leaving is on a delay: crossing the card's own padding on the way out, or
+  // a flick past a corner, must not hand the keyboard away and back again.
+  Timer {
+    id: asideTimer
+    interval: 180
+    onTriggered: root.steppedAside = root.editing && !root.pointerOnCard
+  }
+
   // A shell restart or a crash while the panel was open would otherwise leave
   // every window wearing an ego colour, with no panel left to close. Done after
   // the first probe returns rather than on Component.onCompleted: settings are
@@ -957,7 +993,9 @@ Panel {
     open: root.opened
     contentWidth: fittedContentWidth(body.implicitWidth + padding * 2)
     contentHeight: fittedContentHeight(body.implicitHeight)
-    focusTarget: keyCatcher
+    // `yielding` is set from onStepAsideChanged, not bound here; see "staying
+    // open while you edit" above.
+    focusTarget: root.editing && root.lastField ? root.lastField : keyCatcher
 
     // Esc closes, like every other omarchy panel.
     PanelKeyCatcher {
@@ -969,6 +1007,13 @@ Panel {
     Column {
       id: body
       spacing: Style.space(10)
+      // Where the pointer is: a handler on the content column counts anything
+      // inside it as hovered too.
+      HoverHandler { onHoveredChanged: root.pointerOnCard = hovered }
+      // Dimmed while the panel stands by and the window underneath has the
+      // keyboard: it is still here, but it is not what you are typing into.
+      opacity: root.stepAside ? 0.72 : 1
+      Behavior on opacity { NumberAnimation { duration: 120 } }
 
       // A grid so every card stretches to the tallest one in its row.
       GridLayout {
@@ -1332,6 +1377,8 @@ Panel {
                 onActivated: root.ruleEgo = egoCard.ego.slug
               }
               TextField {
+                id: ruleField
+                onActiveFocusChanged: if (activeFocus) root.lastField = ruleField
                 visible: root.ruleEgo === egoCard.ego.slug
                 width: parent.width
                 foreground: root.fg
@@ -1545,6 +1592,7 @@ Panel {
         }
         TextField {
           id: remSearch
+          onActiveFocusChanged: if (activeFocus) root.lastField = remSearch
           visible: root.remAsk === null
           width: parent.width
           foreground: root.fg
@@ -1693,6 +1741,7 @@ Panel {
         }
         TextField {
           id: searchField
+          onActiveFocusChanged: if (activeFocus) root.lastField = searchField
           width: parent.width
           foreground: root.fg
           font.family: root.fontFamily
@@ -1808,6 +1857,7 @@ Panel {
             Caption { text: "URL" }
             TextField {
               id: urlField
+              onActiveFocusChanged: if (activeFocus) root.lastField = urlField
               width: parent.width
               foreground: root.fg
               font.family: root.fontFamily
@@ -1823,6 +1873,7 @@ Panel {
             Caption { text: "NAME" }
             TextField {
               id: nameField
+              onActiveFocusChanged: if (activeFocus) root.lastField = nameField
               // Typed by hand: suggestions stop replacing it.
               property bool touched: false
               width: parent.width
@@ -1859,6 +1910,7 @@ Panel {
             Caption { text: "ICON" }
             TextField {
               id: iconField
+              onActiveFocusChanged: if (activeFocus) root.lastField = iconField
               width: parent.width
               foreground: root.fg
               font.family: root.fontFamily
