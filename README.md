@@ -43,8 +43,9 @@ When your egos repo and this machine differ, a sync mark shows in the bar next
 to the names, `↑` for changes here and `↓` for changes to pull; clicking it
 syncs. The **Sync** row at the bottom keeps your egos, web apps and rules in a
 private git repo. Until there is one, it offers to set one up. After that, it shows how
-the repo and this machine differ, and one click syncs them. The default agent
-writes the commits and resolves conflicts. An ego from the repo that this
+the repo and this machine differ, and one click syncs them. omaego commits, pulls, pushes and applies on
+its own, with a commit message read off the diff; only a conflict two machines
+made goes to the default agent. An ego from the repo that this
 machine does not have yet appears as a faded card with **Set up here**. Web apps
 the repo declares that this machine has not installed yet show blurred, and the
 first click installs one.
