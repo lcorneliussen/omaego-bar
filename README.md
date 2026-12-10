@@ -54,6 +54,12 @@ Each card names the browser its ego runs in. Click that row to move the ego to
 another installed browser and choose what it should hold there: its own
 profile, a copy of one that browser already has, or an empty one.
 
+Under it, each card says which desktops that ego is for. Click to give it this
+one, or to take it back. A desktop's ego is what a link clicked there — or
+Super+Shift+B — opens when no browser is up yet; it never moves anything
+between desktops. When nothing of its own is here, the label beside the mark
+names that ego dimmed: what would open, rather than what is open.
+
 ## Requires
 
 This widget is a front end for the **omaego** CLI, which does the actual

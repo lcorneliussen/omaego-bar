@@ -41,6 +41,13 @@ Panel {
   readonly property var version: model.version || ({})
   readonly property bool readOnly: !!version.update && version.update === version.synced
   readonly property var hereEgos: egos.filter(function (e) { return e.here })
+  readonly property int space: model.workspace || 0
+  // Whose desktop this is: the ego a link clicked here, or Super+Shift+B,
+  // would start when none of its windows is up yet. Shown only when nothing
+  // is here, and dim, because it is what WOULD open rather than what is open.
+  readonly property var homeEgo: egos.filter(function (e) {
+    return (e.home || []).indexOf(root.space) >= 0
+  })[0] || null
   readonly property bool mixed: hereEgos.length > 1
   readonly property string label: hereEgos.map(function (e) { return e.name }).join(" · ")
   readonly property real iconPx: Math.max(10, Math.round(barSize * 0.78))
@@ -294,6 +301,15 @@ Panel {
       visible: !root.vertical
       anchors.verticalCenter: parent.verticalCenter
       spacing: 0
+
+      Text {
+        visible: root.hereEgos.length === 0 && !!root.homeEgo
+        text: root.homeEgo ? root.homeEgo.name : ""
+        color: root.dim
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.caption
+        anchors.verticalCenter: parent.verticalCenter
+      }
 
       Repeater {
         model: root.hereEgos
@@ -1152,6 +1168,46 @@ Panel {
                   text: (egoCard.ego.browser || "")
                         + (engineRow.hasCursor ? "  ·  change browser or profile" : "")
                   color: engineRow.hasCursor ? root.fg : root.dim
+                }
+              }
+
+              // Which desktops this ego is for. Not where its links go - a
+              // link always opens on the desktop it was clicked on - but who
+              // this desktop belongs to, which is what a link or Super+Shift+B
+              // opens here before any browser of its own is up.
+              Hit {
+                id: homeRow
+                key: "home:" + egoCard.ego.slug
+                visible: root.space > 0
+                width: parent.width
+                implicitHeight: homeText.implicitHeight + Style.space(8)
+                readonly property var spaces: egoCard.ego.home || []
+                readonly property bool mine: spaces.indexOf(root.space) >= 0
+                onActivated: {
+                  var want = homeRow.spaces.filter(function (w) {
+                    return w !== root.space
+                  })
+                  if (!homeRow.mine) want.push(root.space)
+                  root.edit([root.omaego, "home", egoCard.ego.slug].concat(
+                    want.length ? want.map(String) : ["none"]))
+                }
+                Caption {
+                  id: homeText
+                  anchors.left: parent.left
+                  anchors.leftMargin: Style.space(6)
+                  anchors.right: parent.right
+                  anchors.rightMargin: Style.space(6)
+                  anchors.verticalCenter: parent.verticalCenter
+                  // Hovered, the row says what a click would do instead of
+                  // what is: a card is one name wide, and the two together
+                  // elide to nothing useful.
+                  text: homeRow.hasCursor
+                        ? (homeRow.mine ? "no longer this desktop's"
+                                        : "make this desktop home")
+                        : (homeRow.spaces.length
+                           ? "home: desktop " + homeRow.spaces.join(", ")
+                           : "no home desktop")
+                  color: homeRow.hasCursor || homeRow.mine ? root.fg : root.dim
                 }
               }
 
